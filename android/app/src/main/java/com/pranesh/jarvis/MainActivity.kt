@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -33,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var speakReplies = true
     private val executor = Executors.newSingleThreadExecutor()
     private val history = mutableListOf<Pair<String, String>>()
+    private var pendingContactCall: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +129,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startListening()
         else if (requestCode == 41) reply("Microphone permission was not granted.")
+        if (requestCode == 43) { val name = pendingContactCall; pendingContactCall = null; if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && !name.isNullOrBlank()) dialContact(name) else reply("Contacts permission was not granted.") }
     }
 
     @Deprecated("Uses activity result for broad Android compatibility")
@@ -190,10 +193,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return true
         }
         if (q.startsWith("call ")) {
-            val digits = text.substringAfter("call ", "").filter { it.isDigit() || it == '+' }
-            if (digits.length >= 5) {
-                launchSafe(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + digits)), "Opening the dialer. Review the number and tap Call to place it.")
-            } else reply("I can open the dialer, but I need a phone number. For a saved contact, choose the contact in your Phone app.")
+            val target = q.removePrefix("call ").trim()
+            val digits = target.filter { it.isDigit() || it == '+' }
+            if (digits.length >= 5) launchSafe(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + digits)), "Review the number and tap Call to place the call.")
+            else if (target.isNotBlank()) {
+                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) dialContact(target)
+                else { pendingContactCall = target; requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 43) }
+            } else reply("Say a contact name or phone number, for example: call Mom.")
             return true
         }
         if (q.contains("open dialer") || q == "phone") {
@@ -201,6 +207,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return true
         }
         return false
+    }
+
+    private fun dialContact(name: String) {
+        try {
+            val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val cursor = contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null)
+            var number: String? = null
+            cursor?.use { cur ->
+                val nameCol = cur.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberCol = cur.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cur.moveToNext()) {
+                    val savedName = cur.getString(nameCol) ?: continue
+                    if (savedName.contains(name, ignoreCase = true)) { number = cur.getString(numberCol); break }
+                }
+            }
+            if (!number.isNullOrBlank()) launchSafe(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))), "I found " + name + ". Review the number and tap Call.")
+            else reply("I could not find " + name + " in your contacts.")
+        } catch (_: SecurityException) { reply("Contacts permission is required to find that person.") }
     }
 
     private fun launchSafe(intent: Intent, success: String) {
