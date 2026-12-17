@@ -18,7 +18,7 @@ h1{text-align:center;font-size:28px;letter-spacing:.2em;margin:22px 0 4px}.sub{t
 .panel{background:#0b1a2dcc;border:1px solid #2b739477;border-radius:18px;padding:15px;margin:14px 0;box-shadow:0 8px 30px #0005}
 .panel-title{font-size:11px;letter-spacing:.17em;color:var(--cyan);margin-bottom:10px}.chat{height:190px;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{padding:10px 12px;border-radius:13px;max-width:88%;line-height:1.45;font-size:14px}.bot{background:#102e49;border:1px solid #23668a;align-self:flex-start}.user{background:#123c59;border:1px solid #287ca5;align-self:flex-end}
 .composer{display:flex;gap:8px;margin-top:12px}.composer input{min-width:0;flex:1;background:#06111f;border:1px solid #28516e;border-radius:12px;padding:13px;color:white;font-size:14px;outline:none}.btn{border:1px solid #3aa9d1;background:linear-gradient(135deg,#12618d,#12365e);color:#eaffff;border-radius:12px;padding:11px 14px;font-weight:700}.btn:active{transform:scale(.97)}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.controls button{min-height:66px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;font-size:12px}.mic{width:74px;height:74px;border-radius:50%;font-size:25px;margin:0 auto;display:block;box-shadow:0 0 22px #13b8e966}.mic.listening{background:#8b243f;border-color:#ff6688;animation:pulse 1s infinite}
-.small{color:var(--muted);font-size:11px;line-height:1.5}.voicebar{display:flex;gap:8px;margin-top:12px}.voicebar .btn{flex:1;font-size:11px;padding:10px 8px}.btn.active{border-color:#7bf4c5;background:linear-gradient(135deg,#126b68,#123e58)}.preview{max-width:100%;max-height:180px;border-radius:12px;display:none;margin-top:10px}.memory{display:flex;justify-content:space-between;align-items:center}.footer{text-align:center;color:#55758e;font-size:10px;letter-spacing:.12em;padding:20px 0}
+.small{color:var(--muted);font-size:11px;line-height:1.5}.language-select{width:100%;margin:6px 0 12px;background:#06111f;border:1px solid #28516e;border-radius:10px;padding:11px;color:#eaf8ff;font-size:13px}.image-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.image-actions .btn{font-size:11px;padding:9px 11px}.voicebar{display:flex;gap:8px;margin-top:12px}.voicebar .btn{flex:1;font-size:11px;padding:10px 8px}.btn.active{border-color:#7bf4c5;background:linear-gradient(135deg,#126b68,#123e58)}.preview{max-width:100%;max-height:180px;border-radius:12px;display:none;margin-top:10px}.memory{display:flex;justify-content:space-between;align-items:center}.footer{text-align:center;color:#55758e;font-size:10px;letter-spacing:.12em;padding:20px 0}
 @media(min-height:800px){.core-wrap{height:290px}}
 </style>
 </head>
@@ -26,39 +26,58 @@ h1{text-align:center;font-size:28px;letter-spacing:.2em;margin:22px 0 4px}.sub{t
 <header><div class="brand">◈ J.A.R.V.I.S</div><div class="status">● SYSTEM ONLINE</div></header>
 <h1>JARVIS</h1><div class="sub">PERSONAL INTELLIGENCE SYSTEM</div>
 <section class="core-wrap"><div class="core"><span>READY</span></div></section>
-<section class="panel"><div class="panel-title">◉ CONVERSATION</div><div class="chat" id="chat" aria-live="polite"><div class="bubble bot">Hello. I am JARVIS. Your assistant interface is ready. AI connection will be activated in the next setup phase.</div></div>
+<section class="panel"><div class="panel-title">◉ CONVERSATION</div><label class="small" for="language">JARVIS RESPONSE LANGUAGE</label><select class="language-select" id="language"><option value="auto">Automatic — match my language</option><option value="en-IN">English</option><option value="ta-IN">தமிழ் — Tamil</option><option value="hi-IN">हिन्दी — Hindi</option></select><div class="chat" id="chat" aria-live="polite"><div class="bubble bot">Hello. I am JARVIS. Your assistant interface is ready. AI connection will be activated in the next setup phase.</div></div>
 <div class="composer"><input id="message" placeholder="Talk to JARVIS…" autocomplete="off"><button class="btn" id="send">SEND</button></div></section>
 <button class="btn mic" id="mic" aria-label="Start voice input">🎙</button><p class="small" id="voice-status" style="text-align:center">TAP TO SPEAK · VOICE RECOGNITION SUPPORT DEPENDS ON YOUR BROWSER</p><div class="voicebar"><button class="btn active" id="auto-voice">🔊 AUTO VOICE: ON</button><button class="btn" id="stop-voice">■ STOP SPEAKING</button></div>
 <section class="panel"><div class="panel-title">◈ QUICK ACCESS</div><div class="controls">
-<button class="btn" id="vision">▧<span>VISION</span></button>
+<button class="btn" id="vision">▧<span>ADD PHOTO</span></button>
 <button class="btn" id="speak">♫<span>VOICE TEST</span></button>
 <button class="btn" id="clear">⌫<span>CLEAR CHAT</span></button>
-</div><input id="photo" type="file" accept="image/*" capture="environment" hidden><img id="preview" class="preview" alt="Selected image preview"><p class="small" id="vision-note">Vision preview is local for now. AI image analysis will be connected in a later phase.</p></section>
+</div><input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><img id="preview" class="preview" alt="Selected image preview"><div class="image-actions"><button class="btn" id="remove-photo" type="button" hidden>REMOVE PHOTO</button><p class="small" id="vision-note">Attach a photo, then ask JARVIS what is in it. JPG, PNG and WEBP supported.</p></div></section>
 <section class="panel memory"><div><div class="panel-title">▤ LOCAL MEMORY</div><div class="small" id="memory-count">0 saved conversation items on this device</div></div><button class="btn" id="memory-clear">RESET</button></section>
-<div class="footer">JARVIS MOBILE · PHASE 1 FOUNDATION</div>
+<div class="footer">JARVIS MOBILE · PHASE 2 VISION</div>
 </main>
 <script>
-const $=id=>document.getElementById(id),chat=$('chat');let items=JSON.parse(localStorage.getItem('jarvis-chat')||'[]');
+const $=id=>document.getElementById(id),chat=$('chat');let items=JSON.parse(localStorage.getItem('jarvis-chat')||'[]');let pendingImage=null;
 function render(){chat.innerHTML='';if(!items.length){chat.innerHTML='<div class="bubble bot">Hello. I am JARVIS. Your assistant interface is ready. AI connection will be activated in the next setup phase.</div>'}else items.slice(-40).forEach(x=>{const d=document.createElement('div');d.className='bubble '+(x.role==='user'?'user':'bot');d.textContent=x.text;chat.appendChild(d)});chat.scrollTop=chat.scrollHeight;$('memory-count').textContent=items.length+' saved conversation items on this device'}
 function save(){localStorage.setItem('jarvis-chat',JSON.stringify(items));render()}
 let autoVoice=true;
+function detectLanguage(text){if(/[\u0B80-\u0BFF]/.test(text))return 'ta-IN';if(/[\u0900-\u097F]/.test(text))return 'hi-IN';return 'en-IN'}
 function speakText(text){
   if(!autoVoice||!('speechSynthesis' in window)||!text)return;
   speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
-  utterance.lang='en-IN'; utterance.rate=1; utterance.pitch=1;
+  utterance.lang=$('language').value==='auto'?detectLanguage(text):$('language').value; utterance.rate=1; utterance.pitch=1;
   utterance.onstart=()=>{$('voice-status').textContent='JARVIS IS SPEAKING…'};
   utterance.onend=()=>{$('voice-status').textContent='TAP TO SPEAK · AUTO VOICE READY'};
   utterance.onerror=()=>{$('voice-status').textContent='VOICE OUTPUT UNAVAILABLE · TRY VOICE TEST'};
   speechSynthesis.speak(utterance);
 }
-async function send(text){text=(text||$('message').value).trim();if(!text)return;items.push({role:'user',text});$('message').value='';$('send').disabled=true;$('send').textContent='…';save();try{const messages=items.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>({role:x.role==='bot'?'assistant':'user',text:x.text}));const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'JARVIS could not connect to Gemini.');const answer=data.reply||'Gemini returned an empty response.';items.push({role:'bot',text:answer});save();speakText(answer)}catch(error){const message='Connection error: '+error.message;items.push({role:'bot',text:message});save();speakText(message)}finally{$('send').disabled=false;$('send').textContent='SEND'}}
+async function send(text){text=(text||$('message').value).trim();if(!text&&pendingImage)text='Please analyze this image and describe what you can see.';if(!text)return;const imageToSend=pendingImage;items.push({role:'user',text:imageToSend?'📷 Image attached — '+text:text});$('message').value='';$('send').disabled=true;$('send').textContent='…';save();try{const messages=items.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>({role:x.role==='bot'?'assistant':'user',text:x.text}));const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,language:$('language').value,image:imageToSend})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'JARVIS could not process this request.');const answer=data.reply||'Gemini returned an empty response.';items.push({role:'bot',text:answer});if(imageToSend){pendingImage=null;$('preview').removeAttribute('src');$('preview').style.display='none';$('remove-photo').hidden=true;$('vision-note').textContent='Image analyzed. Attach another photo whenever you need.'}save();speakText(answer)}catch(error){const message='Connection error: '+error.message;items.push({role:'bot',text:message});save();speakText(message)}finally{$('send').disabled=false;$('send').textContent='SEND'}}
 $('send').onclick=()=>send();$('message').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voice-status').textContent='VOICE INPUT NOT SUPPORTED · USE CHROME';alert('Voice recognition is not available in this browser. Try Chrome and allow microphone access.');return}const rec=new SR();rec.lang='en-IN';rec.interimResults=false;rec.maxAlternatives=1;$('mic').classList.add('listening');$('voice-status').textContent='LISTENING… SPEAK NOW';rec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';$('voice-status').textContent='HEARD: '+spoken;send(spoken)};rec.onerror=e=>{$('voice-status').textContent='MICROPHONE: '+e.error};rec.onend=()=>{$('mic').classList.remove('listening');if($('voice-status').textContent==='LISTENING… SPEAK NOW')$('voice-status').textContent='NO SPEECH DETECTED · TAP TO TRY AGAIN'};try{rec.start()}catch(e){$('mic').classList.remove('listening');$('voice-status').textContent='MICROPHONE COULD NOT START'}};
+$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voice-status').textContent='VOICE INPUT NOT SUPPORTED · USE CHROME';alert('Voice recognition is not available in this browser. Try Chrome and allow microphone access.');return}const rec=new SR();rec.lang=$('language').value==='auto'?(navigator.language||'en-IN'):$('language').value;rec.interimResults=false;rec.maxAlternatives=1;$('mic').classList.add('listening');$('voice-status').textContent='LISTENING… SPEAK NOW';rec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';$('voice-status').textContent='HEARD: '+spoken;send(spoken)};rec.onerror=e=>{$('voice-status').textContent='MICROPHONE: '+e.error};rec.onend=()=>{$('mic').classList.remove('listening');if($('voice-status').textContent==='LISTENING… SPEAK NOW')$('voice-status').textContent='NO SPEECH DETECTED · TAP TO TRY AGAIN'};try{rec.start()}catch(e){$('mic').classList.remove('listening');$('voice-status').textContent='MICROPHONE COULD NOT START'}};
 $('auto-voice').onclick=()=>{autoVoice=!autoVoice;$('auto-voice').textContent=autoVoice?'🔊 AUTO VOICE: ON':'🔇 AUTO VOICE: OFF';$('auto-voice').classList.toggle('active',autoVoice);if(!autoVoice&&'speechSynthesis'in window)speechSynthesis.cancel()};
 $('stop-voice').onclick=()=>{if('speechSynthesis'in window)speechSynthesis.cancel();$('voice-status').textContent='VOICE PLAYBACK STOPPED'};
 $('speak').onclick=()=>{if(!('speechSynthesis'in window)){alert('Speech output is not supported here.');return}autoVoice=true;$('auto-voice').textContent='🔊 AUTO VOICE: ON';$('auto-voice').classList.add('active');speakText('Hello. I am JARVIS. Voice output test successful.')};
-$('vision').onclick=()=>$('photo').click();$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;$('preview').src=URL.createObjectURL(f);$('preview').style.display='block';$('vision-note').textContent='Image selected: '+f.name+'. AI analysis will be added in Phase 4.'};
+$('vision').onclick=()=>$('photo').click();
+$('photo').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Please choose a JPG, PNG or WEBP image.');e.target.value='';return}
+  $('vision-note').textContent='Preparing image securely…';
+  try{
+    const bitmap=await createImageBitmap(file);
+    const maxSide=1280,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+    const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Image compression failed')),'image/jpeg',0.78));
+    if(blob.size>850000)throw new Error('Image is too large. Please choose a smaller photo.');
+    const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read image'));reader.readAsDataURL(blob)});
+    pendingImage={mimeType:'image/jpeg',data};
+    $('preview').src=URL.createObjectURL(blob);$('preview').style.display='block';$('remove-photo').hidden=false;
+    $('vision-note').textContent='Photo ready ('+Math.round(blob.size/1024)+' KB). Type a question and press SEND, or send the photo alone.';
+  }catch(err){$('vision-note').textContent=err.message;alert(err.message)}
+};
+$('remove-photo').onclick=()=>{pendingImage=null;$('photo').value='';$('preview').removeAttribute('src');$('preview').style.display='none';$('remove-photo').hidden=true;$('vision-note').textContent='Photo removed. You can attach another image.'};
 $('clear').onclick=()=>{if(confirm('Clear this conversation?')){items=[];save()}};$('memory-clear').onclick=()=>{if(confirm('Delete locally saved JARVIS conversation memory?')){items=[];save()}};
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));render();
 </script></body></html>
