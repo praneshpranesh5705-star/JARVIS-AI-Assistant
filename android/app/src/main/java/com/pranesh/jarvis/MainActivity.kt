@@ -159,6 +159,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val app = when {
             Regex("\\b(open|launch|start|run|go to)\\s+(whatsapp|whats app)\\b").containsMatchIn(q) -> "com.whatsapp"
             Regex("\\b(open|launch|start|run|go to)\\s+(youtube|you tube)\\b").containsMatchIn(q) -> "com.google.android.youtube"
+            Regex("\\b(open|launch|start|run|go to)\\s+(instagram|insta)\\b").containsMatchIn(q) -> "com.instagram.android"
+            Regex("\\b(open|launch|start|run|go to)\\s+(facebook|fb)\\b").containsMatchIn(q) -> "com.facebook.katana"
+            Regex("\\b(open|launch|start|run|go to)\\s+(telegram)\\b").containsMatchIn(q) -> "org.telegram.messenger"
+            Regex("\\b(open|launch|start|run|go to)\\s+(spotify)\\b").containsMatchIn(q) -> "com.spotify.music"
+            Regex("\\b(open|launch|start|run|go to)\\s+(gmail|email)\\b").containsMatchIn(q) -> "com.google.android.gm"
             Regex("\\b(open|launch|start|run|go to)\\s+(chrome|browser)\\b").containsMatchIn(q) -> "com.android.chrome"
             Regex("\\b(open|launch|start|run|go to)\\s+(google maps|maps)\\b").containsMatchIn(q) -> "com.google.android.apps.maps"
             Regex("\\b(open|launch|start|run|go to)\\s+(messages|sms)\\b").containsMatchIn(q) -> "com.google.android.apps.messaging"
