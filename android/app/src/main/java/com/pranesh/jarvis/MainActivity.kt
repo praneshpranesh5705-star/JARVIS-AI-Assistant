@@ -330,7 +330,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     put(JSONObject().put("role", "user").put("text", text))
                 })
-                val connection = (URL("https://jarvis-ai-assistant-pranesh-bf52.vercel.app/api/chat").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://jarvis-ai-assistant-one-zeta.vercel.app/api/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 45000
