@@ -148,13 +148,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handlePhoneCommand(text: String): Boolean {
-        val q = text.lowercase(Locale.ROOT).trim()
+        // Strip common wake words and filler so natural phrases like
+        // "Hey JARVIS, open the YouTube" are handled locally, without Gemini.
+        val q = text.lowercase(Locale.ROOT)
+            .replace(Regex("\\b(hey|hi|hello)\\s+jarvis\\b"), " ")
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\b(the|please|for me|can you|could you)\\b"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
         val app = when {
-            q.contains("open whatsapp") || q.contains("launch whatsapp") || q.contains("open whats app") -> "com.whatsapp"
-            q.contains("open youtube") || q.contains("launch youtube") -> "com.google.android.youtube"
-            q.contains("open chrome") || q.contains("open browser") || q.contains("launch chrome") -> "com.android.chrome"
-            q.contains("open maps") || q.contains("open google maps") -> "com.google.android.apps.maps"
-            q.contains("open messages") || q.contains("open sms") -> "com.google.android.apps.messaging"
+            Regex("\\b(open|launch|start|run|go to)\\s+(whatsapp|whats app)\\b").containsMatchIn(q) -> "com.whatsapp"
+            Regex("\\b(open|launch|start|run|go to)\\s+(youtube|you tube)\\b").containsMatchIn(q) -> "com.google.android.youtube"
+            Regex("\\b(open|launch|start|run|go to)\\s+(chrome|browser)\\b").containsMatchIn(q) -> "com.android.chrome"
+            Regex("\\b(open|launch|start|run|go to)\\s+(google maps|maps)\\b").containsMatchIn(q) -> "com.google.android.apps.maps"
+            Regex("\\b(open|launch|start|run|go to)\\s+(messages|sms)\\b").containsMatchIn(q) -> "com.google.android.apps.messaging"
             else -> null
         }
         if (app != null) {
