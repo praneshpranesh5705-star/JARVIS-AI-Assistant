@@ -18,6 +18,9 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.net.Uri
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import com.openwakeword.OpenWakeWord
 import java.util.Locale
 
@@ -77,21 +80,80 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun startWakeWordListening() {
         if (stopping || detector != null || listeningForCommand) return
         try {
-            detector = OpenWakeWord.Builder(this)
+            updateNotification("Checking microphone access…")
+            if (!checkMicrophoneCapture()) {
+                updateNotification("Microphone test failed. Check microphone access and close other recording apps.")
+                Log.e(TAG, "Microphone preflight failed; wake-word engine was not started")
+                return
+            }
+
+            val newDetector = OpenWakeWord.Builder(this)
                 .setModel(OpenWakeWord.BuiltInModel.HEY_JARVIS)
-                .setThreshold(0.55f)
+                // A slightly more sensitive threshold helps detect normal-volume speech.
+                .setThreshold(0.40f)
                 .setDebounceMs(2500L)
                 .build()
-            updateNotification("Listening locally for “Hey JARVIS”")
-            detector?.start {
+            detector = newDetector
+            updateNotification("Wake-word engine started. Say Hey JARVIS.")
+            Log.i(TAG, "Wake-word detector constructed; starting on-device audio pipeline")
+            newDetector.start { score ->
                 if (!listeningForCommand && !stopping) {
-                    Log.i(TAG, "Hey JARVIS detected")
+                    Log.i(TAG, "Hey JARVIS detected; confidence=$score")
+                    updateNotification("JARVIS heard you — listening for your command")
                     beginCommandCapture()
                 }
             }
         } catch (error: Exception) {
             Log.e(TAG, "Could not start wake-word detector", error)
-            updateNotification("Wake-word engine failed. Open JARVIS to retry.")
+            stopDetectorOnly()
+            updateNotification("Wake-word engine failed: ${error.javaClass.simpleName}. Open JARVIS to retry.")
+        }
+    }
+
+    /**
+     * Briefly verifies that Android can open and read the microphone before
+     * handing capture to the wake-word library. This probe is released before
+     * OpenWakeWord creates its own AudioRecord.
+     */
+    private fun checkMicrophoneCapture(): Boolean {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+
+        val minBuffer = AudioRecord.getMinBufferSize(
+            16000,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (minBuffer <= 0) {
+            Log.e(TAG, "AudioRecord returned invalid minimum buffer size: $minBuffer")
+            return false
+        }
+
+        var recorder: AudioRecord? = null
+        return try {
+            recorder = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                16000,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minBuffer, 4096)
+            )
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                Log.e(TAG, "AudioRecord did not initialize")
+                false
+            } else {
+                recorder.startRecording()
+                val sample = ShortArray(1280)
+                val count = recorder.read(sample, 0, sample.size)
+                Log.i(TAG, "Microphone preflight read $count samples")
+                count > 0
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Microphone preflight failed", error)
+            false
+        } finally {
+            try { recorder?.stop() } catch (_: Exception) {}
+            try { recorder?.release() } catch (_: Exception) {}
         }
     }
 
