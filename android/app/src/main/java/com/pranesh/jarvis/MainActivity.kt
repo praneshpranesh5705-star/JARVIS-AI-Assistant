@@ -372,7 +372,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun reply(text: String) {
         addMessage("assistant", text)
-        if (speakReplies && ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+        if (speakReplies && ttsReady) {
+            val replyLocale = when {
+                Regex("[\\u0B80-\\u0BFF]").containsMatchIn(text) -> Locale("ta", "IN")
+                Regex("[\\u0900-\\u097F]").containsMatchIn(text) -> Locale("hi", "IN")
+                else -> Locale("en", "IN")
+            }
+            val languageResult = tts.setLanguage(replyLocale)
+            if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale("en", "IN"))
+            }
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+        }
     }
 
     override fun onDestroy() {
