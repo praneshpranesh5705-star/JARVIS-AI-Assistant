@@ -9,6 +9,7 @@ import android.provider.ContactsContract
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -42,7 +43,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = Color.rgb(3, 12, 25)
         tts = TextToSpeech(this, this)
         buildScreen()
-        addMessage("assistant", "JARVIS Android is ready. Tap the microphone or type a command. Try: open WhatsApp.")
+        addMessage("assistant", "JARVIS Android is ready. Enable Always-Ready to listen locally for Hey JARVIS.")
+        handleWakeIntent(intent)
     }
 
     private fun buildScreen() {
@@ -91,6 +93,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (!speakReplies && ttsReady) tts.stop()
             }
         }
+        val alwaysReady = Button(this).apply {
+            text = "ENABLE ALWAYS-READY"
+            setOnClickListener { enableAlwaysReady() }
+        }
         controls.addView(mic, LinearLayout.LayoutParams(0, -2, 0.8f))
         controls.addView(input, LinearLayout.LayoutParams(0, -2, 3f))
         controls.addView(send, LinearLayout.LayoutParams(0, -2, 1f))
@@ -99,6 +105,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(controls)
         root.addView(toggle)
+        root.addView(alwaysReady)
         setContentView(root)
     }
 
@@ -130,6 +137,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startListening()
         else if (requestCode == 41) reply("Microphone permission was not granted.")
         if (requestCode == 43) { val name = pendingContactCall; pendingContactCall = null; if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && !name.isNullOrBlank()) dialContact(name) else reply("Contacts permission was not granted.") }
+        if (requestCode == 44) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) requestNotificationPermissionThenStart()
+            else reply("Microphone permission is required for Always-Ready mode.")
+        }
+        if (requestCode == 45) startWakeWordService()
     }
 
     @Deprecated("Uses activity result for broad Android compatibility")
@@ -138,6 +150,48 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 42 && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (!spoken.isNullOrBlank()) submitText(spoken)
+        }
+    }
+
+    private fun enableAlwaysReady() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 44)
+            return
+        }
+        requestNotificationPermissionThenStart()
+    }
+
+    private fun requestNotificationPermissionThenStart() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 45)
+        } else {
+            startWakeWordService()
+        }
+    }
+
+    private fun startWakeWordService() {
+        try {
+            val serviceIntent = Intent(this, WakeWordService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            reply("Always-Ready mode started. JARVIS is listening locally for Hey JARVIS. Use the notification to stop listening.")
+        } catch (error: Exception) {
+            reply("I could not start Always-Ready mode: " + (error.message ?: "permission or system restriction"))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWakeIntent(intent)
+    }
+
+    private fun handleWakeIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_WAKE_DETECTED, false) == true) {
+            intent.removeExtra(EXTRA_WAKE_DETECTED)
+            status.text = "● JARVIS HEARD YOU"
+            startListening()
         }
     }
 
@@ -171,6 +225,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Regex("\\b(open|launch|start|run|go to)\\s+(google maps|maps)\\b").containsMatchIn(q) -> "com.google.android.apps.maps"
             Regex("\\b(open|launch|start|run|go to)\\s+(messages|sms)\\b").containsMatchIn(q) -> "com.google.android.apps.messaging"
             else -> null
+        }
+        if ((q.startsWith("play ") || q.startsWith("search youtube for ")) &&
+            (q.contains("song") || q.contains("music") || q.contains("youtube"))) {
+            val searchTerms = q.removePrefix("play ").removePrefix("search youtube for ")
+                .replace(Regex("\\s+on youtube$"), "").trim()
+            if (searchTerms.isNotBlank()) {
+                val url = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(searchTerms))
+                launchSafe(Intent(Intent.ACTION_VIEW, url), "Searching YouTube for " + searchTerms + ". Choose a result to play.")
+                return true
+            }
         }
         if (app != null) {
             val launch = packageManager.getLaunchIntentForPackage(app)
@@ -304,4 +368,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         executor.shutdownNow()
         super.onDestroy()
     }
+    companion object {
+        const val EXTRA_WAKE_DETECTED = "com.pranesh.jarvis.extra.WAKE_DETECTED"
+    }
+
 }
