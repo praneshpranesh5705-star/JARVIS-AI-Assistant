@@ -45,6 +45,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         buildScreen()
         addMessage("assistant", "JARVIS Android is ready. Enable Always-Ready to listen locally for Hey JARVIS.")
         handleWakeIntent(intent)
+        handleVoiceCommandIntent(intent)
     }
 
     private fun buildScreen() {
@@ -102,10 +103,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         controls.addView(send, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(title)
         root.addView(status)
+        // Keep the main Always-Ready control near the top so it remains visible
+        // on smaller phones without needing to scroll to the bottom.
+        root.addView(alwaysReady)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(controls)
         root.addView(toggle)
-        root.addView(alwaysReady)
         setContentView(root)
     }
 
@@ -185,6 +188,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWakeIntent(intent)
+        handleVoiceCommandIntent(intent)
+    }
+
+    private fun handleVoiceCommandIntent(intent: Intent?) {
+        val command = intent?.getStringExtra(EXTRA_VOICE_COMMAND)
+        if (!command.isNullOrBlank()) {
+            intent.removeExtra(EXTRA_VOICE_COMMAND)
+            submitText(command)
+        }
     }
 
     private fun handleWakeIntent(intent: Intent?) {
@@ -370,6 +382,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
     companion object {
         const val EXTRA_WAKE_DETECTED = "com.pranesh.jarvis.extra.WAKE_DETECTED"
+        const val EXTRA_VOICE_COMMAND = "com.pranesh.jarvis.extra.VOICE_COMMAND"
     }
 
 }
