@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -21,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -85,6 +89,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val mic = Button(this).apply { text = "🎙"; setOnClickListener { startListening() } }
+        val photo = Button(this).apply { text = "PHOTO"; setOnClickListener { chooseImage() } }
         val send = Button(this).apply { text = "SEND"; setOnClickListener { submitText(input.text.toString()) } }
         val toggle = Button(this).apply {
             text = "VOICE ON"
@@ -99,6 +104,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { enableAlwaysReady() }
         }
         controls.addView(mic, LinearLayout.LayoutParams(0, -2, 0.8f))
+        controls.addView(photo, LinearLayout.LayoutParams(0, -2, 0.9f))
         controls.addView(input, LinearLayout.LayoutParams(0, -2, 3f))
         controls.addView(send, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(title)
@@ -150,6 +156,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Deprecated("Uses activity result for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 46 && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) analyzeImage(uri)
+            else reply("I could not open that image. Please choose it again.")
+        }
         if (requestCode == 42 && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (!spoken.isNullOrBlank()) submitText(spoken)
@@ -204,6 +215,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             intent.removeExtra(EXTRA_WAKE_DETECTED)
             status.text = "● JARVIS HEARD YOU"
             startListening()
+        }
+    }
+
+    private fun chooseImage() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        try { startActivityForResult(picker, 46) }
+        catch (_: Exception) { reply("The image picker is not available on this phone.") }
+    }
+
+    private fun analyzeImage(uri: Uri) {
+        status.text = "● PREPARING IMAGE"
+        executor.execute {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    ?: throw Exception("Could not read the selected image.")
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw Exception("This image format could not be read.")
+
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                    ?: throw Exception("Could not decode the selected image.")
+                val scale = minOf(1f, 1280f / maxOf(bitmap.width, bitmap.height))
+                val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+                if (resized !== bitmap) bitmap.recycle()
+
+                val output = ByteArrayOutputStream()
+                var quality = 78
+                resized.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                while (output.size() > 850 * 1024 && quality > 42) {
+                    output.reset()
+                    quality -= 8
+                    resized.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                }
+                resized.recycle()
+                if (output.size() > 900 * 1024) throw Exception("The image is too large. Please select a smaller photo.")
+                val encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                runOnUiThread {
+                    val prompt = input.text.toString().trim().ifBlank { "Please analyze this image and describe what you can see." }
+                    input.setText("")
+                    addMessage("user", "📷 Image attached\n" + prompt)
+                    askGemini(prompt, encoded)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "● READY"
+                    reply("I could not prepare that image: " + (error.message ?: "unknown error"))
+                }
+            }
         }
     }
 
@@ -320,16 +384,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         else -> "Messages"
     }
 
-    private fun askGemini(text: String) {
+    private fun askGemini(text: String, imageBase64: String? = null) {
         status.text = "● THINKING"
         executor.execute {
             try {
-                val body = JSONObject().put("messages", JSONArray().apply {
-                    history.takeLast(12).forEach { (role, value) ->
-                        put(JSONObject().put("role", role).put("text", value))
-                    }
-                    put(JSONObject().put("role", "user").put("text", text))
-                })
+                val body = JSONObject()
+                    .put("messages", JSONArray().apply {
+                        history.takeLast(12).forEach { (role, value) ->
+                            put(JSONObject().put("role", role).put("text", value))
+                        }
+                        put(JSONObject().put("role", "user").put("text", text))
+                    })
+                    .put("language", "auto")
+                if (!imageBase64.isNullOrBlank()) {
+                    body.put("image", JSONObject().put("mimeType", "image/jpeg").put("data", imageBase64))
+                }
                 val connection = (URL("https://jarvis-ai-assistant-one-zeta.vercel.app/api/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
