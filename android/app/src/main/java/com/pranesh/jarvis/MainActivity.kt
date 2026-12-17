@@ -193,7 +193,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return true
         }
         if (q.startsWith("call ")) {
-            val target = q.removePrefix("call ").trim()
+            val target = q.removePrefix("call ").trim().removePrefix("to ").removePrefix("my ").trim()
             val digits = target.filter { it.isDigit() || it == '+' }
             if (digits.length >= 5) launchSafe(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + digits)), "Review the number and tap Call to place the call.")
             else if (target.isNotBlank()) {
