@@ -53,7 +53,52 @@ function speakText(text){
   utterance.onerror=()=>{$('voice-status').textContent='VOICE OUTPUT UNAVAILABLE · TRY VOICE TEST'};
   speechSynthesis.speak(utterance);
 }
-async function send(text){text=(text||$('message').value).trim();if(!text&&pendingImage)text='Please analyze this image and describe what you can see.';if(!text)return;const imageToSend=pendingImage;items.push({role:'user',text:imageToSend?'📷 Image attached — '+text:text});$('message').value='';$('send').disabled=true;$('send').textContent='…';save();try{const messages=items.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>({role:x.role==='bot'?'assistant':'user',text:x.text}));const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,language:$('language').value,image:imageToSend})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'JARVIS could not process this request.');const answer=data.reply||'Gemini returned an empty response.';items.push({role:'bot',text:answer});if(imageToSend){pendingImage=null;$('preview').removeAttribute('src');$('preview').style.display='none';$('remove-photo').hidden=true;$('vision-note').textContent='Image analyzed. Attach another photo whenever you need.'}save();speakText(answer)}catch(error){const message='Connection error: '+error.message;items.push({role:'bot',text:message});save();speakText(message)}finally{$('send').disabled=false;$('send').textContent='SEND'}}
+
+function handlePhoneCommand(raw){
+  const command=raw.trim().replace(/[.!?]+$/,'');
+  const lower=command.toLowerCase().replace(/^hey\s+jarvis[,: ]*/,'').replace(/^jarvis[,: ]*/,'').trim();
+  const openMatch=lower.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(.+)$/i);
+  const playMatch=lower.match(/^(?:please\s+)?(?:play|put on)\s+(.+)$/i);
+  let target=null, fallback=null, spoken='';
+  if(playMatch){
+    const query=playMatch[1].replace(/\s+on\s+(?:youtube|youtube music|spotify)$/i,'').trim();
+    if(!query)return false;
+    target='https://www.youtube.com/results?search_query='+encodeURIComponent(query+' songs');
+    fallback=target;
+    spoken='Opening YouTube and searching for '+query+'. Choose a result to start playback.';
+  }else if(openMatch){
+    const app=openMatch[1].toLowerCase().replace(/\s+app$/,'').trim();
+    const apps={
+      'whatsapp':{pkg:'com.whatsapp',url:'https://wa.me/'},
+      'youtube':{pkg:'com.google.android.youtube',url:'https://www.youtube.com/'},
+      'youtube music':{pkg:'com.google.android.apps.youtube.music',url:'https://music.youtube.com/'},
+      'chrome':{pkg:'com.android.chrome',url:'https://www.google.com/'},
+      'spotify':{pkg:'com.spotify.music',url:'https://open.spotify.com/'},
+      'instagram':{pkg:'com.instagram.android',url:'https://www.instagram.com/'},
+      'google maps':{pkg:'com.google.android.apps.maps',url:'https://maps.google.com/'},
+      'maps':{pkg:'com.google.android.apps.maps',url:'https://maps.google.com/'},
+      'gmail':{pkg:'com.google.android.gm',url:'https://mail.google.com/'},
+      'phone':{pkg:'com.google.android.dialer',url:'tel:'},
+      'dialer':{pkg:'com.google.android.dialer',url:'tel:'}
+    };
+    const item=apps[app];
+    if(!item){items.push({role:'bot',text:'I cannot launch "'+app+'" directly from this website yet. Try WhatsApp, YouTube, YouTube Music, Chrome, Spotify, Instagram, Maps or Gmail.'});save();speakText(items[items.length-1].text);return true}
+    target=item.url;fallback=item.url;
+    spoken='Opening '+app+'.';
+  }else{return false}
+  items.push({role:'bot',text:spoken});save();speakText(spoken);
+  const intent='intent://'+target.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package='+
+    (playMatch?'com.google.android.youtube':(openMatch?({
+      'whatsapp':'com.whatsapp','youtube':'com.google.android.youtube','youtube music':'com.google.android.apps.youtube.music',
+      'chrome':'com.android.chrome','spotify':'com.spotify.music','instagram':'com.instagram.android',
+      'google maps':'com.google.android.apps.maps','maps':'com.google.android.apps.maps','gmail':'com.google.android.gm',
+      'phone':'com.google.android.dialer','dialer':'com.google.android.dialer'
+    }[openMatch[1].toLowerCase().replace(/\s+app$/,'').trim()]||''):'') )+
+    ';S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+  window.location.href=intent;
+  return true;
+}
+async function send(text){text=(text||$('message').value).trim();if(!text&&pendingImage)text='Please analyze this image and describe what you can see.';if(!text)return;if(!pendingImage&&handlePhoneCommand(text)){$('message').value='';return}const imageToSend=pendingImage;items.push({role:'user',text:imageToSend?'📷 Image attached — '+text:text});$('message').value='';$('send').disabled=true;$('send').textContent='…';save();try{const messages=items.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>({role:x.role==='bot'?'assistant':'user',text:x.text}));const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,language:$('language').value,image:imageToSend})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'JARVIS could not process this request.');const answer=data.reply||'Gemini returned an empty response.';items.push({role:'bot',text:answer});if(imageToSend){pendingImage=null;$('preview').removeAttribute('src');$('preview').style.display='none';$('remove-photo').hidden=true;$('vision-note').textContent='Image analyzed. Attach another photo whenever you need.'}save();speakText(answer)}catch(error){const message='Connection error: '+error.message;items.push({role:'bot',text:message});save();speakText(message)}finally{$('send').disabled=false;$('send').textContent='SEND'}}
 $('send').onclick=()=>send();$('message').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 $('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voice-status').textContent='VOICE INPUT NOT SUPPORTED · USE CHROME';alert('Voice recognition is not available in this browser. Try Chrome and allow microphone access.');return}const rec=new SR();rec.lang=$('language').value==='auto'?(navigator.language||'en-IN'):$('language').value;rec.interimResults=false;rec.maxAlternatives=1;$('mic').classList.add('listening');$('voice-status').textContent='LISTENING… SPEAK NOW';rec.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||'';$('voice-status').textContent='HEARD: '+spoken;send(spoken)};rec.onerror=e=>{$('voice-status').textContent='MICROPHONE: '+e.error};rec.onend=()=>{$('mic').classList.remove('listening');if($('voice-status').textContent==='LISTENING… SPEAK NOW')$('voice-status').textContent='NO SPEECH DETECTED · TAP TO TRY AGAIN'};try{rec.start()}catch(e){$('mic').classList.remove('listening');$('voice-status').textContent='MICROPHONE COULD NOT START'}};
 $('auto-voice').onclick=()=>{autoVoice=!autoVoice;$('auto-voice').textContent=autoVoice?'🔊 AUTO VOICE: ON':'🔇 AUTO VOICE: OFF';$('auto-voice').classList.toggle('active',autoVoice);if(!autoVoice&&'speechSynthesis'in window)speechSynthesis.cancel()};
