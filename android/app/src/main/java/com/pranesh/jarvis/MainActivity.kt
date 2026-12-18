@@ -54,6 +54,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addMessage("assistant", "JARVIS Android is ready. Enable Always-Ready to listen locally for Hey JARVIS.")
         handleWakeIntent(intent)
         handleVoiceCommandIntent(intent)
+        // Start the wake-word listener automatically when JARVIS opens.
+        enableAlwaysReady()
     }
 
     private fun buildScreen() {
@@ -195,6 +197,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) requestNotificationPermissionThenStart()
             else reply("Microphone permission is required for Always-Ready mode.")
         }
+        // Notification permission affects notification visibility, not microphone access.
+        // Start the foreground listener even if notification permission is declined.
         if (requestCode == 45) startWakeWordService()
     }
 
