@@ -16,6 +16,10 @@ import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -55,42 +59,77 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 30, 22, 18)
-            setBackgroundColor(Color.rgb(3, 12, 25))
+            setPadding(16, 12, 16, 12)
+            setBackgroundColor(Color.rgb(2, 10, 20))
         }
         val title = TextView(this).apply {
-            text = "J A R V I S\nPERSONAL ANDROID ASSISTANT"
-            textSize = 23f
+            text = "J A R V I S"
+            textSize = 25f
+            letterSpacing = 0.28f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(116, 225, 255))
-            setPadding(8, 12, 8, 20)
+            setTextColor(Color.rgb(123, 235, 255))
+            setPadding(8, 8, 8, 0)
+            typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+        }
+        val subtitle = TextView(this).apply {
+            text = "PERSONAL AI ASSISTANT"
+            textSize = 13f
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(102, 203, 235))
+            setPadding(8, 0, 8, 4)
         }
         status = TextView(this).apply {
-            text = "● READY"
-            textSize = 13f
+            text = "● SYSTEM ONLINE"
+            textSize = 12f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(116, 225, 190))
-            setPadding(8, 8, 8, 14)
+            setTextColor(Color.rgb(103, 231, 194))
+            setPadding(8, 8, 8, 4)
         }
-        val scroll = ScrollView(this)
+        val hud = JarvisHudView(this).apply {
+            setOnClickListener { startListening() }
+            contentDescription = "JARVIS animated voice interface. Tap to speak."
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+        }
         transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(4, 8, 4, 8)
+            setPadding(3, 4, 3, 4)
         }
         scroll.addView(transcript)
         input = EditText(this).apply {
             hint = "Talk to JARVIS..."
-            textSize = 16f
+            textSize = 15f
             setSingleLine(true)
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setPadding(16, 12, 16, 12)
-            setBackgroundColor(Color.rgb(13, 34, 54))
+            setHintTextColor(Color.rgb(130, 165, 184))
+            setPadding(12, 8, 12, 8)
+            setBackgroundColor(Color.rgb(10, 31, 49))
         }
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val mic = Button(this).apply { text = "🎙"; setOnClickListener { startListening() } }
-        val photo = Button(this).apply { text = "PHOTO"; setOnClickListener { chooseImage() } }
-        val send = Button(this).apply { text = "SEND"; setOnClickListener { submitText(input.text.toString()) } }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val mic = Button(this).apply {
+            text = "🎙"
+            setOnClickListener { startListening() }
+            setTextColor(Color.rgb(133, 239, 255))
+            setBackgroundColor(Color.rgb(12, 48, 69))
+        }
+        val photo = Button(this).apply {
+            text = "＋"
+            contentDescription = "Add photo"
+            setOnClickListener { chooseImage() }
+            setTextColor(Color.rgb(133, 239, 255))
+            setBackgroundColor(Color.rgb(12, 48, 69))
+        }
+        val send = Button(this).apply {
+            text = "SEND"
+            setOnClickListener { submitText(input.text.toString()) }
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(13, 75, 102))
+        }
         val toggle = Button(this).apply {
             text = "VOICE ON"
             setOnClickListener {
@@ -98,25 +137,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 text = if (speakReplies) "VOICE ON" else "VOICE OFF"
                 if (!speakReplies && ttsReady) tts.stop()
             }
+            setTextColor(Color.rgb(145, 239, 255))
+            setBackgroundColor(Color.rgb(7, 38, 57))
         }
         val alwaysReady = Button(this).apply {
             text = "ENABLE ALWAYS-READY"
             setOnClickListener { enableAlwaysReady() }
+            setTextColor(Color.rgb(145, 239, 255))
+            setBackgroundColor(Color.rgb(7, 38, 57))
         }
-        controls.addView(mic, LinearLayout.LayoutParams(0, -2, 0.8f))
-        controls.addView(photo, LinearLayout.LayoutParams(0, -2, 0.9f))
-        controls.addView(input, LinearLayout.LayoutParams(0, -2, 3f))
-        controls.addView(send, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(mic, LinearLayout.LayoutParams(0, dp(48), 0.72f))
+        controls.addView(photo, LinearLayout.LayoutParams(0, dp(48), 0.65f))
+        controls.addView(input, LinearLayout.LayoutParams(0, dp(48), 3.0f).apply { setMargins(dp(5), 0, dp(5), 0) })
+        controls.addView(send, LinearLayout.LayoutParams(0, dp(48), 0.9f))
         root.addView(title)
+        root.addView(subtitle)
         root.addView(status)
-        // Keep the main Always-Ready control near the top so it remains visible
-        // on smaller phones without needing to scroll to the bottom.
-        root.addView(alwaysReady)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(hud, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(92)))
         root.addView(controls)
-        root.addView(toggle)
+        root.addView(toggle, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
+        root.addView(alwaysReady, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(3) })
         setContentView(root)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onInit(result: Int) {
         ttsReady = result == TextToSpeech.SUCCESS
@@ -463,6 +508,94 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         const val EXTRA_WAKE_DETECTED = "com.pranesh.jarvis.extra.WAKE_DETECTED"
         const val EXTRA_VOICE_COMMAND = "com.pranesh.jarvis.extra.VOICE_COMMAND"
+    }
+
+    private class JarvisHudView(context: android.content.Context) : View(context) {
+        private val cyan = Color.rgb(105, 235, 255)
+        private val blue = Color.rgb(35, 145, 220)
+        private val pale = Color.rgb(190, 250, 255)
+        private val yellow = Color.rgb(255, 207, 54)
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var rotation = 0f
+        private val bounds = RectF()
+
+        init {
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            isClickable = true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * 0.43f
+            if (radius <= 0f) return
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 2.2f
+            paint.color = cyan
+            paint.setShadowLayer(13f, 0f, 0f, cyan)
+            canvas.drawCircle(cx, cy, radius, paint)
+            paint.clearShadowLayer()
+
+            paint.strokeWidth = radius * 0.105f
+            paint.color = blue
+            bounds.set(cx - radius * 0.78f, cy - radius * 0.78f, cx + radius * 0.78f, cy + radius * 0.78f)
+            canvas.drawArc(bounds, 205f, 248f, false, paint)
+
+            paint.strokeWidth = radius * 0.018f
+            paint.color = pale
+            bounds.set(cx - radius * 0.64f, cy - radius * 0.64f, cx + radius * 0.64f, cy + radius * 0.64f)
+            canvas.drawArc(bounds, rotation * 0.7f, 105f, false, paint)
+            canvas.drawArc(bounds, rotation * -0.45f + 180f, 78f, false, paint)
+
+            paint.strokeWidth = 1.5f
+            paint.color = cyan
+            for (i in 0 until 72) {
+                val angle = Math.toRadians((i * 5.0) - 90.0)
+                val outer = radius * 0.91f
+                val inner = if (i % 3 == 0) radius * 0.82f else radius * 0.865f
+                val x1 = cx + kotlin.math.cos(angle).toFloat() * inner
+                val y1 = cy + kotlin.math.sin(angle).toFloat() * inner
+                val x2 = cx + kotlin.math.cos(angle).toFloat() * outer
+                val y2 = cy + kotlin.math.sin(angle).toFloat() * outer
+                canvas.drawLine(x1, y1, x2, y2, paint)
+            }
+
+            paint.style = Paint.Style.FILL
+            for (i in 0 until 6) {
+                val angle = Math.toRadians((rotation * 0.55f + i * 13f - 118f).toDouble())
+                val x = cx + kotlin.math.cos(angle).toFloat() * radius * 0.68f
+                val y = cy + kotlin.math.sin(angle).toFloat() * radius * 0.68f
+                paint.color = if (i % 2 == 0) yellow else cyan
+                canvas.drawCircle(x, y, radius * 0.014f, paint)
+            }
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.1f
+            paint.color = Color.argb(90, 105, 220, 255)
+            bounds.set(cx - radius * 0.48f, cy - radius * 0.48f, cx + radius * 0.48f, cy + radius * 0.48f)
+            canvas.drawCircle(cx, cy, radius * 0.48f, paint)
+            bounds.set(cx - radius * 0.34f, cy - radius * 0.34f, cx + radius * 0.34f, cy + radius * 0.34f)
+            canvas.drawCircle(cx, cy, radius * 0.34f, paint)
+
+            paint.style = Paint.Style.FILL
+            paint.textAlign = Paint.Align.CENTER
+            paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            paint.textSize = radius * 0.17f
+            paint.color = Color.WHITE
+            paint.setShadowLayer(10f, 0f, 0f, cyan)
+            canvas.drawText("J.A.R.V.I.S.", cx, cy + radius * 0.055f, paint)
+            paint.clearShadowLayer()
+            paint.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            paint.textSize = radius * 0.045f
+            paint.color = cyan
+            canvas.drawText("PERSONAL AI SYSTEM", cx, cy + radius * 0.17f, paint)
+
+            rotation = (rotation + 1.15f) % 360f
+            postInvalidateDelayed(32)
+        }
     }
 
 }
